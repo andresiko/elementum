@@ -915,6 +915,9 @@ func (btp *Player) kodiPlayback() bool {
 	playbackTimeout := time.Duration(config.Get().BufferTimeout) * time.Second
 	lastActive := time.Now()
 	externalReported := false
+	// The playback state is checked every second through the add-on, not Kodi's JSON-RPC server: it logs
+	// every connection. Add-ons without GetInfoBooleans fall back to Kodi's JSON-RPC.
+	infoBooleansEx := true
 
 	for !btp.p.Background && btp.xbmcHost != nil && !btp.isPlayingOwnFile() {
 		// External players (e.g. "Play using" on Android) are invisible to Kodi, so open readers count as playback
@@ -968,7 +971,18 @@ playbackLoop:
 			}
 		} else {
 			// Overlay is also shown while Kodi's info screen or OSD is open, not only on pause
-			state := btp.xbmcHost.InfoBooleans("Player.Paused", "Player.ShowInfo", "Window.IsVisible(videoosd)")
+			conditions := []string{"Player.Paused", "Player.ShowInfo", "Window.IsVisible(videoosd)"}
+			var state map[string]bool
+			if infoBooleansEx {
+				var err error
+				if state, err = btp.xbmcHost.InfoBooleansEx(conditions...); err != nil {
+					log.Infof("Add-on cannot evaluate the playback state (%s), asking Kodi instead", err)
+					infoBooleansEx = false
+				}
+			}
+			if !infoBooleansEx {
+				state = btp.xbmcHost.InfoBooleans(conditions...)
+			}
 			paused := state["Player.Paused"]
 
 			if btp.overlayStatusEnabled && btp.p.Playing && (paused || state["Player.ShowInfo"] || state["Window.IsVisible(videoosd)"]) {

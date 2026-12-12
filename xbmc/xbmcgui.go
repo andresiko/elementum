@@ -173,6 +173,14 @@ func (h *XBMCHost) InfoBooleans(conditions ...string) map[string]bool {
 	return retVal
 }
 
+// InfoBooleansEx evaluates the conditions in the add-on. Kodi's JSON-RPC server logs every connection, so
+// use it for checks repeated every second. It fails with add-ons older than its GetInfoBooleans.
+func (h *XBMCHost) InfoBooleansEx(conditions ...string) (map[string]bool, error) {
+	var retVal map[string]bool
+	err := h.executeJSONRPCEx("GetInfoBooleans", &retVal, Args{conditions})
+	return retVal, err
+}
+
 // InfoLabel ...
 func (h *XBMCHost) InfoLabel(label string) string {
 	labels := h.InfoLabels(label)
